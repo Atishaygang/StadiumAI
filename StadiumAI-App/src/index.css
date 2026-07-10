@@ -1,0 +1,54 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand-gold: #FFD700;
+  --color-brand-blue: #1565C0;
+  --color-success: #00C853;
+  --color-warning: #FFD600;
+  --color-critical: #D50000;
+}
+
+body {
+  font-family: 'Inter', 'Noto Sans', 'Noto Sans Devanagari', sans-serif;
+  background-color: #0a0a14;
+  color: #ffffff;
+  overflow-x: hidden;
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.3s ease-out forwards;
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Floating animation for landing background decorations */
+.floating-ball {
+  animation: float 6s ease-in-out infinite;
+}
+
+@keyframes float {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-10px) rotate(180deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .floating-ball,
+  .animate-pulse,
+  .animate-fade-in {
+    animation: none !important;
+    transition: none !important;
+  }
+}

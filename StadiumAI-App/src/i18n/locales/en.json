@@ -1,0 +1,21 @@
+{
+  "appName": "StadiumAI",
+  "tagline": "Your AI-Powered FIFA World Cup 2026 Companion",
+  "fanPortal": "Fan Experience",
+  "staffPortal": "Staff Operations",
+  "home": "Home",
+  "navigate": "Navigate",
+  "chat": "AI Assistant",
+  "transport": "Transport",
+  "sustainability": "Green",
+  "crowdDensity": "Crowd Density",
+  "myTicket": "My Ticket",
+  "findFood": "Find Food",
+  "exitRoute": "Exit Route",
+  "liveScore": "Live Score",
+  "askAI": "Ask AI",
+  "loading": "Loading...",
+  "firebaseLive": "🟢 Live",
+  "sendMessage": "Send",
+  "clearChat": "Clear Chat"
+}

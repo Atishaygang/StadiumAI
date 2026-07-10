@@ -1,0 +1,21 @@
+{
+  "appName": "StadiumAI",
+  "tagline": "Su compañero de IA para la Copa Mundial de la FIFA 2026",
+  "fanPortal": "Experiencia del Fanático",
+  "staffPortal": "Operaciones del Personal",
+  "home": "Inicio",
+  "navigate": "Navegar",
+  "chat": "Asistente de IA",
+  "transport": "Transporte",
+  "sustainability": "Verde",
+  "crowdDensity": "Densidad de Multitud",
+  "myTicket": "Mi Entrada",
+  "findFood": "Buscar Comida",
+  "exitRoute": "Ruta de Salida",
+  "liveScore": "Marcador en Vivo",
+  "askAI": "Preguntar a IA",
+  "loading": "Cargando...",
+  "firebaseLive": "🟢 En Vivo",
+  "sendMessage": "Enviar",
+  "clearChat": "Limpiar Chat"
+}

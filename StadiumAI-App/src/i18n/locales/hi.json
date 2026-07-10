@@ -1,0 +1,21 @@
+{
+  "appName": "StadiumAI",
+  "tagline": "आपका एआई-संचालित फीफा विश्व कप 2026 साथी",
+  "fanPortal": "प्रशंसक अनुभव",
+  "staffPortal": "स्टाफ संचालन",
+  "home": "होम",
+  "navigate": "नेविगेट",
+  "chat": "एआई सहायक",
+  "transport": "परिवहन",
+  "sustainability": "हरित",
+  "crowdDensity": "भीड़ का घनत्व",
+  "myTicket": "मेरा टिकट",
+  "findFood": "भोजन खोजें",
+  "exitRoute": "निकास मार्ग",
+  "liveScore": "लाइव स्कोर",
+  "askAI": "एआई से पूछें",
+  "loading": "लोड हो रहा है...",
+  "firebaseLive": "🟢 लाइव",
+  "sendMessage": "भेजें",
+  "clearChat": "चैट साफ़ करें"
+}
