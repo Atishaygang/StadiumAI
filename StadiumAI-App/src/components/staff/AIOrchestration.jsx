@@ -1,8 +1,10 @@
-import React, { useState, useCallback } from 'react'
+import React, { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useVenue } from '../../engine/VenueContext.jsx'
 import { useGemini } from '../../hooks/useGemini.js'
 import { db, ref, push, analytics, logEvent } from '../../config/firebase.js'
+import { SuggestionCard } from '../shared/SuggestionCard.jsx'
+import { GeminiBadge } from '../shared/GeminiBadge.jsx'
 
 /**
  * Staff AI Operations panel managing Gemini operations chat and redeploy recommendations.
@@ -16,9 +18,9 @@ export const AIOrchestration = () => {
 
   const handleSend = useCallback(() => {
     if (!input.trim()) return
-    sendMessage(input, i18n.language)
+    sendMessage(input)
     setInput('')
-  }, [input, sendMessage, i18n.language])
+  }, [input, sendMessage])
 
   const handleAccept = useCallback((sugg) => {
     try {
@@ -28,28 +30,34 @@ export const AIOrchestration = () => {
         window.speechSynthesis.speak(utterance)
       }
     } catch (e) {
-      // Speak failed silently
+      // Speech failed silently
     }
 
     try {
       push(ref(db, '/venue/actions'), { ...sugg, acceptedAt: Date.now() })
       if (analytics) logEvent(analytics, 'staff_suggestion_accepted', { type: sugg.type })
     } catch (e) {
-      // Firebase save failed silently
+      // Firebase write failed silently
     }
   }, [])
 
+  const sortedSuggestions = useMemo(() => {
+    return [...suggestions].sort((a, b) => b.confidence - a.confidence)
+  }, [suggestions])
+
   return (
-    <div className="grid grid-cols-2 gap-5 p-5 bg-slate-950 text-white min-h-screen animate-fade-in">
+    <div className="grid grid-cols-2 gap-5 p-5 bg-slate-950 text-white min-h-screen text-xs animate-fade-in">
       {/* Chat Subpanel */}
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col h-[calc(100vh-140px)]">
         <div className="flex justify-between items-center pb-2 border-b border-slate-850 mb-3">
           <div>
-            <h3 className="text-xs font-bold text-blue-400">AI Assistant Operations</h3>
-            <span className="text-[9px] text-slate-500">✨ Powered by Gemini</span>
+            <h3 className="font-bold text-blue-400">🧠 Operational Intelligence</h3>
+            <span className="text-[9px] text-slate-500 mt-1 block">
+              <GeminiBadge label="Powered by Gemini AI" />
+            </span>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto space-y-3 mb-3 text-xs">
+        <div className="flex-1 overflow-y-auto space-y-3 mb-3">
           {messages.map((m) => {
             const isUser = m.role === 'user'
             return (
@@ -65,7 +73,7 @@ export const AIOrchestration = () => {
             )
           })}
         </div>
-        <div className="flex gap-2 text-xs">
+        <div className="flex gap-2">
           <input
             type="text"
             value={input}
@@ -88,30 +96,16 @@ export const AIOrchestration = () => {
       <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col h-[calc(100vh-140px)]">
         <div className="flex justify-between items-center pb-2 border-b border-slate-850 mb-3">
           <div>
-            <h3 className="text-xs font-bold text-blue-400">Redeployment Suggestions</h3>
-            <span className="text-[9px] text-slate-500">🧠 AI Engine — Live Data</span>
+            <h3 className="font-bold text-blue-400">Redeployment Suggestions</h3>
+            <span className="text-[9px] text-slate-500 mt-1 block">🧠 AI Engine — Live Data</span>
           </div>
         </div>
-        <div className="flex-1 overflow-y-auto space-y-3 text-xs animate-fade-in">
-          {suggestions.length === 0 && (
+        <div className="flex-1 overflow-y-auto space-y-3">
+          {sortedSuggestions.length === 0 && (
             <div className="text-slate-500 text-center py-12">No recommendations available. All flows normal.</div>
           )}
-          {suggestions.map((sugg) => (
-            <div key={sugg.id} className="p-3 bg-slate-950 border border-slate-800 rounded-xl space-y-2">
-              <div className="flex justify-between items-center text-[10px] font-bold">
-                <span className="text-blue-400 uppercase">{sugg.type.replace('_', ' ')}</span>
-                <span className="text-green-400">{sugg.confidence}% Confidence</span>
-              </div>
-              <p className="text-slate-300 leading-snug">{sugg.message}</p>
-              <div className="flex gap-2">
-                <button
-                  onClick={() => handleAccept(sugg)}
-                  className="flex-1 py-1.5 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-md transition-colors cursor-pointer"
-                >
-                  Accept
-                </button>
-              </div>
-            </div>
+          {sortedSuggestions.map((sugg) => (
+            <SuggestionCard key={sugg.id} suggestion={sugg} onAccept={handleAccept} />
           ))}
         </div>
       </div>

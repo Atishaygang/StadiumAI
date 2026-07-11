@@ -1,9 +1,10 @@
-import React, { useState, useCallback, useMemo } from 'react'
+import React, { useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { BarChart, Bar, XAxis, YAxis, ResponsiveContainer } from 'recharts'
 import { useVenue } from '../../engine/VenueContext.jsx'
 import { APP_CONFIG } from '../../config/appConfig.js'
 import { analytics, logEvent } from '../../config/firebase.js'
+import { SustainabilityCard } from '../shared/SustainabilityCard.jsx'
 
 /**
  * Staff Sustainability Control Panel.
@@ -61,36 +62,18 @@ export const GreenStaff = () => {
           <h3 className="text-xs font-bold text-blue-400">Goals & Targets Comparison</h3>
 
           <div className="space-y-3">
-            <div>
-              <div className="flex justify-between text-slate-400 mb-1">
-                <span>Renewable Energy (Goal: {APP_CONFIG.SUSTAINABILITY_GOALS.RENEWABLE_ENERGY_PERCENT}%)</span>
-                <span className="font-bold text-white">{sustainability.renewableEnergyPercent}%</span>
-              </div>
-              <div className="w-full bg-slate-950 rounded-full h-2">
-                <div
-                  className="bg-green-500 h-2 rounded-full"
-                  style={{ width: `${sustainability.renewableEnergyPercent}%` }}
-                />
-              </div>
-            </div>
-
-            <div>
-              <div className="flex justify-between text-slate-400 mb-1">
-                <span>Carbon Offset (Goal: {APP_CONFIG.SUSTAINABILITY_GOALS.CARBON_OFFSET_TONNES} Tonnes)</span>
-                <span className="font-bold text-white">{sustainability.carbonOffsetTonnes} T</span>
-              </div>
-              <div className="w-full bg-slate-950 rounded-full h-2">
-                <div
-                  className="bg-green-500 h-2 rounded-full"
-                  style={{
-                    width: `${Math.min(
-                      100,
-                      (sustainability.carbonOffsetTonnes / APP_CONFIG.SUSTAINABILITY_GOALS.CARBON_OFFSET_TONNES) * 100
-                    )}%`
-                  }}
-                />
-              </div>
-            </div>
+            <SustainabilityCard
+              title="Renewable Energy"
+              value={sustainability.renewableEnergyPercent}
+              target={APP_CONFIG.SUSTAINABILITY_GOALS.RENEWABLE_ENERGY_PERCENT}
+              unit="%"
+            />
+            <SustainabilityCard
+              title="Carbon Offset"
+              value={sustainability.carbonOffsetTonnes}
+              target={APP_CONFIG.SUSTAINABILITY_GOALS.CARBON_OFFSET_TONNES}
+              unit="T"
+            />
           </div>
         </div>
 

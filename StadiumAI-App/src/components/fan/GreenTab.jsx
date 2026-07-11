@@ -1,8 +1,12 @@
-import React, { useEffect, useState, useCallback, useMemo } from 'react'
+import React, { useState, useCallback, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { AreaChart, Area, XAxis, YAxis, ResponsiveContainer } from 'recharts'
 import { useVenue } from '../../engine/VenueContext.jsx'
+import { useGemini } from '../../hooks/useGemini.js'
 import { analytics, logEvent } from '../../config/firebase.js'
+import { SustainabilityCard } from '../shared/SustainabilityCard.jsx'
+import { ActionCard } from '../shared/ActionCard.jsx'
+import { GeminiBadge } from '../shared/GeminiBadge.jsx'
 
 /**
  * Green Sustainability Fan Tab.
@@ -11,16 +15,17 @@ import { analytics, logEvent } from '../../config/firebase.js'
 export const GreenTab = () => {
   const { t } = useTranslation()
   const { sustainability, ecoScore, addEcoPoints } = useVenue()
+  const [showEcoAI, setShowEcoAI] = useState(false)
+  const { messages, isStreaming, sendMessage } = useGemini('eco')
+  const [ecoInput, setEcoInput] = useState('')
 
   const handleAction = useCallback(
     (actionName, points) => {
       addEcoPoints(points)
       try {
-        if (analytics) {
-          logEvent(analytics, 'green_action_taken', { action: actionName, points })
-        }
+        if (analytics) logEvent(analytics, 'green_action_taken', { action: actionName, points })
       } catch (e) {
-        // Silent ignore in test
+        // Log event failed silently
       }
     },
     [addEcoPoints]
@@ -38,65 +43,89 @@ export const GreenTab = () => {
 
   const actions = [
     { text: 'I used public transport', pts: 10, key: 'transit' },
-    { text: 'I used a reusable bottle', pts: 5, key: 'bottle' },
-    { text: 'I recycled my waste', pts: 8, key: 'recycle' }
+    { text: 'I used a reusable bottle', pts: 5, key: 'bottle' }
   ]
 
+  const handleSendEco = useCallback(() => {
+    if (!ecoInput.trim()) return
+    sendMessage(ecoInput)
+    setEcoInput('')
+  }, [ecoInput, sendMessage])
+
   return (
-    <div className="flex flex-col gap-4 p-4 bg-slate-950 text-white min-h-screen">
-      <h2 className="text-base font-bold text-amber-400">{t('sustainability')}</h2>
+    <div className="flex flex-col gap-4 p-4 bg-slate-950 text-white min-h-screen text-xs">
+      <div className="flex justify-between items-center">
+        <h2 className="text-base font-bold text-amber-400">{t('sustainability')}</h2>
+        <button
+          onClick={() => setShowEcoAI((p) => !p)}
+          className="px-3 py-1 bg-green-600 hover:bg-green-700 text-white font-bold rounded-lg transition-colors cursor-pointer"
+        >
+          {showEcoAI ? 'Show Metrics' : '🌱 Ask EcoAI'}
+        </button>
+      </div>
 
-      {/* Fan Eco Score */}
-      <div className="bg-slate-900 border border-green-500/20 rounded-2xl p-4 shadow-sm animate-fade-in">
-        <div className="flex justify-between items-center">
-          <div>
-            <div className="text-xs text-slate-400">YOUR ECO POINTS</div>
-            <div className="text-2xl font-black text-green-400 mt-1">{ecoScore} pts</div>
+      {showEcoAI ? (
+        <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col gap-3 h-80">
+          <div className="flex justify-between items-center pb-2 border-b border-slate-850">
+            <h3 className="font-bold text-green-400">EcoAI Expert Chat</h3>
+            <GeminiBadge label="EcoAI" />
           </div>
-          <span className="text-2xl">🌱</span>
-        </div>
-      </div>
-
-      {/* Metrics List */}
-      <div className="grid grid-cols-2 gap-3 text-xs">
-        <div className="bg-slate-900 p-3 rounded-xl border border-slate-800">
-          <div className="text-slate-400">Waste Collected</div>
-          <div className="text-sm font-bold mt-1 text-white">{sustainability.wasteCollectedKg} kg</div>
-        </div>
-        <div className="bg-slate-900 p-3 rounded-xl border border-slate-800">
-          <div className="text-slate-400">Plastic Recycled</div>
-          <div className="text-sm font-bold mt-1 text-white">{sustainability.plasticBottlesRecycled} pcs</div>
-        </div>
-      </div>
-
-      {/* Chart */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 h-32">
-        <div className="text-[10px] text-slate-400 font-bold mb-1.5">RECYCLING HISTORY (BOTTLES)</div>
-        <ResponsiveContainer width="100%" height="80%">
-          <AreaChart data={chartData} role="img" aria-label="Recycling History Chart">
-            <XAxis dataKey="name" stroke="#64748b" fontSize={9} />
-            <YAxis stroke="#64748b" fontSize={9} hide />
-            <Area type="monotone" dataKey="bottles" stroke="#00C853" fill="rgba(0, 200, 83, 0.15)" />
-          </AreaChart>
-        </ResponsiveContainer>
-      </div>
-
-      {/* Eco Actions */}
-      <div className="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-        <div className="text-xs text-slate-400 font-bold mb-2">TAKE ACTION & EARN POINTS</div>
-        <div className="space-y-2">
-          {actions.map((act) => (
+          <div className="flex-1 overflow-y-auto space-y-2">
+            {messages.map((m) => (
+              <div
+                key={m.id}
+                className={`p-2 rounded-lg ${
+                  m.role === 'user' ? 'bg-green-600 text-white self-end ml-12' : 'bg-slate-950 text-slate-300 mr-12'
+                }`}
+              >
+                {m.text || <span className="animate-pulse">Thinking...</span>}
+              </div>
+            ))}
+          </div>
+          <div className="flex gap-2">
+            <input
+              type="text"
+              value={ecoInput}
+              onChange={(e) => setEcoInput(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && handleSendEco()}
+              placeholder="Ask about carbon, recycling, energy..."
+              className="flex-1 bg-slate-950 border border-slate-800 rounded-lg p-2 focus:outline-none"
+            />
             <button
-              key={act.key}
-              onClick={() => handleAction(act.text, act.pts)}
-              className="w-full flex justify-between items-center py-2 px-3 bg-slate-950 border border-slate-800/80 hover:border-green-500/30 rounded-xl text-left text-xs transition-colors cursor-pointer"
+              onClick={handleSendEco}
+              disabled={isStreaming}
+              className="bg-green-600 px-3 rounded-lg font-bold cursor-pointer"
             >
-              <span>{act.text}</span>
-              <span className="font-bold text-green-400">+{act.pts} pts</span>
+              Ask
             </button>
-          ))}
+          </div>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-4">
+          <div className="p-3.5 bg-green-950/20 border border-green-500/30 rounded-xl text-green-200">
+            💡 <span className="font-bold text-green-400">EcoAI Insight:</span> Recycle plastic cups in Zone C to get
+            eco points!
+          </div>
+
+          <SustainabilityCard title="Waste Collected" value={sustainability.wasteCollectedKg} target={300} unit="kg" />
+
+          <div className="bg-slate-900 border border-slate-800 rounded-2xl p-3 h-28">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={chartData}>
+                <XAxis dataKey="name" stroke="#64748b" fontSize={9} />
+                <YAxis stroke="#64748b" fontSize={9} hide />
+                <Area type="monotone" dataKey="bottles" stroke="#00C853" fill="rgba(0, 200, 83, 0.15)" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className="space-y-2">
+            {actions.map((act) => (
+              <ActionCard key={act.key} text={act.text} pts={act.pts} onClick={() => handleAction(act.text, act.pts)} />
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   )
 }

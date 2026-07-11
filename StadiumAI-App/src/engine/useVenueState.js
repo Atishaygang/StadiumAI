@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useRef } from 'react'
 import { APP_CONFIG } from '../config/appConfig.js'
 import { db, ref, set } from '../config/firebase.js'
 import { tickZone, checkZoneAlert } from './simulationEngine.js'
@@ -19,13 +19,25 @@ export const useVenueState = () => {
   const [incidents, setIncidents] = useState([])
   const [ecoScore, setEcoScore] = useState(0)
 
-  const writeFirebase = useCallback(async (path, data) => {
-    try {
-      await set(ref(db, path), data)
-    } catch (err) {
-      logError('Firebase write failed:', path, err)
+  const refsCache = useRef({})
+
+  const getCachedRef = useCallback((path) => {
+    if (!refsCache.current[path]) {
+      refsCache.current[path] = ref(db, path)
     }
+    return refsCache.current[path]
   }, [])
+
+  const writeFirebase = useCallback(
+    async (path, data) => {
+      try {
+        await set(getCachedRef(path), data)
+      } catch (err) {
+        logError('Firebase write failed:', path, err)
+      }
+    },
+    [getCachedRef]
+  )
 
   // Tickers
   useEffect(() => {
@@ -95,7 +107,18 @@ export const useVenueState = () => {
   const addEcoPoints = useCallback((pts) => setEcoScore((prev) => prev + pts), [])
 
   return {
-    zones, match, sustainability, gates, alerts, incidents, ecoScore,
-    toggleGate, emergencyCloseAll, addIncident, resolveIncident, addEcoPoints, setAlerts
+    zones,
+    match,
+    sustainability,
+    gates,
+    alerts,
+    incidents,
+    ecoScore,
+    toggleGate,
+    emergencyCloseAll,
+    addIncident,
+    resolveIncident,
+    addEcoPoints,
+    setAlerts
   }
 }

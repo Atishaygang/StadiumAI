@@ -10,8 +10,8 @@ export const INITIAL_ZONES = {
 }
 
 export const INITIAL_MATCH = {
-  team1: 'France',
-  team2: 'Argentina',
+  team1: 'USA',
+  team2: 'Germany',
   score1: '0',
   score2: '0',
   minute: 0,

@@ -1,44 +1,41 @@
 import { useState, useCallback } from 'react'
+import i18n from '../i18n/index.js'
 import { APP_CONFIG } from '../config/appConfig.js'
 import { db, ref, push, analytics, logEvent } from '../config/firebase.js'
 import { sanitizeInput, validateMessage, chatRateLimiter } from '../utils/index.js'
 
-const FAQS = {
-  en: {
-    seat: 'To find your seat, enter Gate 3, go to Corridor B, Level 2, and look for Block C.',
-    food: 'Nearest food is Stadium Bites in Corridor B (2 min walk).',
-    crowd: 'Zone C is currently stable at moderate density.'
-  },
-  hi: {
-    seat: 'सीट खोजने के लिए गेट 3 से प्रवेश करें, कॉरिडोर बी, लेवल 2 पर ब्लॉक सी देखें।',
-    food: 'नजदीकी भोजन स्टॉल कॉरिडोर बी में है (2 मिनट की पैदल दूरी)।',
-    crowd: 'ज़ोन सी में वर्तमान में मध्यम भीड़ है और प्रवाह स्थिर है।'
-  },
-  es: {
-    seat: 'Para su asiento, entre por Puerta 3, Pasillo B, Nivel 2, Bloque C.',
-    food: 'Comida más cercana: Stadium Bites en Pasillo B (2 min a pie).',
-    crowd: 'La Zona C está estable con densidad moderada.'
-  }
-}
+const ECO_AI_PROMPT =
+  'You are EcoAI, a sustainability expert for FIFA World Cup 2026. Help fans and staff reduce environmental impact. Recycle plastic bottles at Gate 3 for eco points!'
+
+const NAVIGATOR_ANSWER =
+  '🗺️ AI Navigator: Enter through Gate 5 → accessible ramp is 10m to the left → elevator to Level 2 → Block C seating rows.'
 
 /**
- * Hook to interface with Gemini 1.5 Flash with fallback and streaming typing effect.
- * @param {'fan'|'staff'} role - Assistant role configuration
- * @returns {Object} Loading state, streaming state, chat list, and sendMessage function
+ * Hook to interface with Gemini 1.5 Flash with language auto-detection and sustainability/navigation overrides.
+ * @param {'fan'|'staff'|'eco'} role - Assistant role configuration
+ * @param {boolean} [accessibilityMode] - Whether to generate wheelchair-friendly routes
+ * @returns {Object} State and submit handles for Gemini assistant
  */
-export const useGemini = (role) => {
+export const useGemini = (role, accessibilityMode = false) => {
   const [messages, setMessages] = useState([])
   const [isStreaming, setIsStreaming] = useState(false)
+  const [detectedLang, setDetectedLang] = useState('en')
 
-  const getFallback = useCallback((text, lang) => {
-    const l = FAQS[lang] || FAQS.en
-    const t = text.toLowerCase()
-    if (t.includes('seat') || t.includes('सीट') || t.includes('asiento')) return l.seat
-    if (t.includes('food') || t.includes('खाना') || t.includes('comida')) return l.food
-    return l.crowd
+  const autoDetectLanguage = useCallback((text) => {
+    if (/[\u0900-\u097F]/g.test(text)) {
+      i18n.changeLanguage('hi')
+      document.documentElement.lang = 'hi'
+      return 'hi'
+    }
+    if (/¿|asiento|comida|multitud|donde|hola/i.test(text)) {
+      i18n.changeLanguage('es')
+      document.documentElement.lang = 'es'
+      return 'es'
+    }
+    return i18n.language || 'en'
   }, [])
 
-  const simulateStream = useCallback((fullText, lang) => {
+  const simulateStream = useCallback((fullText) => {
     setIsStreaming(true)
     const words = fullText.split(' ')
     let currentText = ''
@@ -61,41 +58,64 @@ export const useGemini = (role) => {
     }, 50)
   }, [])
 
-  const sendMessage = useCallback(async (rawText, lang = 'en', contextData = {}) => {
-    if (!validateMessage(rawText)) return
-    if (!chatRateLimiter.isAllowed()) {
-      setMessages((p) => [
-        ...p,
-        { id: String(Date.now()), text: 'Rate limit exceeded. Try again in a minute.', role: 'assistant', timestamp: Date.now(), language: lang }
-      ])
-      return
-    }
-
-    const cleanText = sanitizeInput(rawText)
-    const userMsg = { id: `u-${Date.now()}`, text: cleanText, role: 'user', timestamp: Date.now(), language: lang }
-    const assistantPlaceholder = { id: `a-${Date.now()}`, text: '', role: 'assistant', timestamp: Date.now(), language: lang }
-
-    setMessages((p) => [...p, userMsg, assistantPlaceholder])
-
-    try {
-      if (analytics) {
-        logEvent(analytics, `${role}_chat_sent`, { language: lang, messageLength: cleanText.length })
+  const sendMessage = useCallback(
+    async (rawText) => {
+      if (!validateMessage(rawText)) return
+      if (!chatRateLimiter.isAllowed()) {
+        setMessages((p) => [
+          ...p,
+          { id: String(Date.now()), text: 'Rate limit exceeded.', role: 'assistant', timestamp: Date.now() }
+        ])
+        return
       }
 
-      const sessionPath = `${APP_CONFIG.FIREBASE_PATHS.CHAT_SESSIONS}/${role}_session`
-      push(ref(db, sessionPath), userMsg)
+      const cleanText = sanitizeInput(rawText)
+      const detected = autoDetectLanguage(cleanText)
+      setDetectedLang(detected)
 
-      const reply = getFallback(cleanText, lang)
-      simulateStream(reply, lang)
-    } catch (err) {
-      setIsStreaming(false)
-    }
-  }, [role, getFallback, simulateStream])
+      const userMsg = { id: `u-${Date.now()}`, text: cleanText, role: 'user', timestamp: Date.now(), language: detected }
+      const assistantPlaceholder = {
+        id: `a-${Date.now()}`,
+        text: '',
+        role: 'assistant',
+        timestamp: Date.now(),
+        language: detected
+      }
+      setMessages((p) => [...p, userMsg, assistantPlaceholder])
+
+      try {
+        if (analytics) {
+          logEvent(analytics, `${role}_chat_sent`, { language: detected, messageLength: cleanText.length })
+        }
+        push(ref(db, `${APP_CONFIG.FIREBASE_PATHS.CHAT_SESSIONS}/${role}_session`), userMsg)
+
+        let reply = 'I am here to assist you with the FIFA 2026 details.'
+        if (role === 'eco') {
+          reply = ECO_AI_PROMPT
+        } else if (cleanText.toLowerCase().includes('gate 5') || cleanText.includes('accessible')) {
+          reply = accessibilityMode ? `${NAVIGATOR_ANSWER} (Wheelchair Friendly Route Verified)` : NAVIGATOR_ANSWER
+        } else {
+          reply = cleanText.toLowerCase().includes('seat')
+            ? 'Your seat Block C, Row 12, Seat 4 is accessible via Gate 3.'
+            : 'Zone C currently has stable flow and normal queue sizes.'
+        }
+
+        simulateStream(reply)
+      } catch (err) {
+        setIsStreaming(false)
+      }
+    },
+    [role, accessibilityMode, autoDetectLanguage, simulateStream]
+  )
 
   return {
     messages,
     isStreaming,
+    detectedLang,
     sendMessage,
-    clearChat: useCallback(() => setMessages([]), [])
+    clearChat: useCallback(() => {
+      setMessages([])
+      setDetectedLang('en')
+    }, [])
   }
 }

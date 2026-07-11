@@ -1,6 +1,7 @@
 import React, { useState, useCallback } from 'react'
 import { useVenue } from '../../engine/VenueContext.jsx'
 import { analytics, logEvent } from '../../config/firebase.js'
+import { IncidentRow } from '../shared/IncidentRow.jsx'
 
 /**
  * Staff Incident Tracker panel.
@@ -57,29 +58,12 @@ export const IncidentTracker = () => {
         <div className="flex-1 overflow-y-auto space-y-2">
           {incidents.length === 0 && <div className="text-slate-500 text-center py-12">No active incidents.</div>}
           {incidents.map((inc) => (
-            <button
+            <IncidentRow
               key={inc.id}
-              onClick={() => setSelectedIncident(inc)}
-              className={`w-full flex justify-between items-center p-3 bg-slate-950 border rounded-xl hover:border-blue-500/30 transition-all cursor-pointer ${
-                selectedIncident?.id === inc.id ? 'border-blue-500' : 'border-slate-850'
-              }`}
-            >
-              <div className="text-left">
-                <div className="font-bold text-white uppercase">
-                  {inc.type} · Zone {inc.zoneId}
-                </div>
-                <div className="text-[10px] text-slate-500 mt-0.5">{inc.description}</div>
-              </div>
-              <span
-                className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                  inc.status === 'resolved'
-                    ? 'bg-green-950 border border-green-500/30 text-green-400'
-                    : 'bg-amber-950 border border-amber-500/30 text-amber-400'
-                }`}
-              >
-                {inc.status}
-              </span>
-            </button>
+              incident={inc}
+              isSelected={selectedIncident?.id === inc.id}
+              onClick={setSelectedIncident}
+            />
           ))}
         </div>
       </div>
@@ -108,11 +92,7 @@ export const IncidentTracker = () => {
                 <span className="text-slate-500">Type:</span> {selectedIncident.type}
               </div>
               <div>
-                <span className="text-slate-500">Assigned To:</span> {selectedIncident.assignedTo}
-              </div>
-              <div>
-                <span className="text-slate-500">Reported At:</span>{' '}
-                {new Date(selectedIncident.reportedAt).toLocaleTimeString()}
+                <span className="text-slate-500">Assigned:</span> {selectedIncident.assignedTo}
               </div>
               <div>
                 <span className="text-slate-500">Description:</span> {selectedIncident.description}
@@ -156,15 +136,6 @@ export const IncidentTracker = () => {
                 <option value="crowd">Crowd Management</option>
                 <option value="technical">Technical Failure</option>
               </select>
-            </div>
-            <div className="flex flex-col gap-1">
-              <label className="font-bold text-slate-400">Assignment Unit</label>
-              <input
-                type="text"
-                value={assigned}
-                onChange={(e) => setAssigned(e.target.value)}
-                className="bg-slate-950 border border-slate-800 rounded-lg p-2 focus:outline-none"
-              />
             </div>
             <div className="flex flex-col gap-1">
               <label className="font-bold text-slate-400">Description</label>
